@@ -1,10 +1,9 @@
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportMissingTypeStubs=false, reportUnknownArgumentType=false
 import os
-from webbrowser import get
-from sdl2 import SDL_FLIP_HORIZONTAL
+from sdl2 import render
 import sdl2.ext
 from PIL import Image
-from enum import Enum, unique
+from enum import Enum
 
 DURING_FRAME = 60
 
@@ -16,24 +15,23 @@ window.show()
 renderer = sdl2.ext.Renderer(window, flags=sdl2.SDL_RENDERER_PRESENTVSYNC)
 factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
 
+
 class Player:
     x: float = 0
     y: float = 0
     speed: float = 0
 
-    
     def __init__(self, x: float = 0, y: float = 100, speed: float = 100) -> None:
         self.x = x
         self.y = y
         self.speed = speed
-        
+
         # 预加载所有的frames
-        self.now_frames = []
-        self.all_frames = {}
-        self.all_frames['Run'] = self.get_frames("_Run", 10)
-        self.all_frames['Idle'] = self.get_frames("_Idle", 10)
-    
-    
+        self.now_frames: list[sdl2.ext.TextureSprite] = []
+        self.all_frames: dict[str, list[sdl2.ext.TextureSprite]] = {}
+        self.all_frames["Run"] = self.get_frames("_Run", 10)
+        self.all_frames["Idle"] = self.get_frames("_Idle", 10)
+
     def get_frames(self, anim_name: str, frame_count: int):
         frames = []
         for i in range(frame_count):
@@ -47,28 +45,42 @@ class State(Enum):
     Run = (1,)
 
 
+class Direction(Enum):
+    Left = (0,)
+    Right = (1,)
+
+
 class FSM:
     state: State = State.Idle
-    player: Player = Player()
+    player: Player
+    direction: Direction
 
     def __init__(self, player: Player) -> None:
         self.player = player
-        
+
         # 初始化player的frame 和 fsm的state
-        self.player.now_frames = self.player.all_frames['Idle']
-        # print(self.player.now_frames)
+        self.player.now_frames = self.player.all_frames["Idle"]
         self.state = State.Idle
+        self.direction = Direction.Right
 
     # event
     def _on_move_right(self, dt: float):
         self.player.x += self.player.speed * dt
         if self.state == State.Idle:
-            self.player.now_frames = self.player.all_frames['Run']
+            self.direction = Direction.Right
+            self.player.now_frames = self.player.all_frames["Run"]
             self.state = State.Run
-    
+
+    def _on_move_left(self, dt: float):
+        self.player.x -= self.player.speed * dt
+        if self.state == State.Idle:
+            self.direction = Direction.Left
+            self.player.now_frames = self.player.all_frames["Run"]
+            self.state = State.Run
+
     def _on_stop_move(self, dt: float):
         if self.state == State.Run:
-            self.player.now_frames = self.player.all_frames['Idle']
+            self.player.now_frames = self.player.all_frames["Idle"]
             self.state = State.Idle
 
 
@@ -78,7 +90,7 @@ class Screen:
     def __init__(self):
         self.player = Player(0, 100, 120)
         self.fsm = FSM(self.player)
-        
+
     def anim(self, scale: int = 1):
         Running = True
         frame_index = 0
@@ -105,6 +117,8 @@ class Screen:
 
             if keys[sdl2.SDL_SCANCODE_RIGHT]:
                 self.fsm._on_move_right(self.dt)
+            elif keys[sdl2.SDL_SCANCODE_LEFT]:
+                self.fsm._on_move_left(self.dt)
             else:
                 self.fsm._on_stop_move(self.dt)
 
@@ -112,11 +126,12 @@ class Screen:
             renderer.copy(
                 sprite,
                 dstrect=(
-                    self.player.x,
-                    self.player.y,
+                    int(self.player.x),
+                    int(self.player.y),
                     sprite.size[0] * scale,
                     sprite.size[1] * scale,
                 ),
+                flip=render.SDL_FLIP_NONE if self.fsm.direction == Direction.Right else render.SDL_FLIP_HORIZONTAL
             )
             renderer.present()
 
@@ -157,4 +172,4 @@ if __name__ == "__main__":
     split_image("./Assets/_Run.png", output_path="Assets/_Run/")
     split_image("./Assets/_Idle.png", output_path="Assets/_Idle/")
     screen = Screen()
-    screen.anim()
+    screen.anim(scale=3)
