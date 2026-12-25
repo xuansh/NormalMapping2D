@@ -20,20 +20,21 @@ class Player:
     x: float = 0
     y: float = 0
     speed: float = 0
-    all_frames = {}
+
     
-    
-    def __init__(self, x: float = 0, y: float = 0, speed: float = 0) -> None:
+    def __init__(self, x: float = 0, y: float = 100, speed: float = 100) -> None:
         self.x = x
         self.y = y
         self.speed = speed
         
+        # 预加载所有的frames
+        self.now_frames = []
+        self.all_frames = {}
         self.all_frames['Run'] = self.get_frames("_Run", 10)
         self.all_frames['Idle'] = self.get_frames("_Idle", 10)
     
     
     def get_frames(self, anim_name: str, frame_count: int):
-
         frames = []
         for i in range(frame_count):
             path = os.path.join(f"Assets/{anim_name}/", f"output{i}.png")
@@ -52,36 +53,34 @@ class FSM:
 
     def __init__(self, player: Player) -> None:
         self.player = player
+        
+        # 初始化player的frame 和 fsm的state
+        self.player.now_frames = self.player.all_frames['Idle']
+        # print(self.player.now_frames)
+        self.state = State.Idle
 
     # event
     def _on_move_right(self, dt: float):
         self.player.x += self.player.speed * dt
         if self.state == State.Idle:
-            # self.player.frames
-            ...
+            self.player.now_frames = self.player.all_frames['Run']
+            self.state = State.Run
+    
+    def _on_stop_move(self, dt: float):
+        if self.state == State.Run:
+            self.player.now_frames = self.player.all_frames['Idle']
+            self.state = State.Idle
 
 
-class Anim:
+class Screen:
     dt: float = 0
-    player: Player = Player(0, 100, 100)
-    fsm: FSM = FSM(player)
 
-    def __init__(self): ...
-
-    def anim(self, frame_count: int, anim_name: str = "_Idle", scale: int = 1):
-
-        sdl2.ext.init()
-        window = sdl2.ext.Window("This is my 2D normal mapping demo.", size=(640, 480))
-        window.show()
-        sdl2.SDL_SetHint(sdl2.SDL_HINT_RENDER_SCALE_QUALITY, b"2")
-        # @ 
-        renderer = sdl2.ext.Renderer(window, flags=sdl2.SDL_RENDERER_PRESENTVSYNC)
-        factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
-
-        frames = get_frames(anim_name, frame_count, factory)
-
+    def __init__(self):
+        self.player = Player(0, 100, 120)
+        self.fsm = FSM(self.player)
+        
+    def anim(self, scale: int = 1):
         Running = True
-
         frame_index = 0
         last_ticks = sdl2.SDL_GetTicks()
         keys = sdl2.SDL_GetKeyboardState(None)
@@ -100,18 +99,14 @@ class Anim:
 
             now_ticks = sdl2.SDL_GetTicks()
             if now_ticks - last_ticks > DURING_FRAME:
-                frame_index = (frame_index + 1) % len(frames)
+                frame_index = (frame_index + 1) % len(self.player.now_frames)
                 last_ticks = now_ticks
-            sprite = frames[frame_index]
+            sprite = self.player.now_frames[frame_index]
 
             if keys[sdl2.SDL_SCANCODE_RIGHT]:
-                frames = get_frames("_Run", 10, factory)
-
-            elif keys[sdl2.SDL_SCANCODE_LEFT]:
-                frames = get_frames("_Run", 10, factory)
-                self.player.x -= self.player.speed * self.dt
+                self.fsm._on_move_right(self.dt)
             else:
-                frames = get_frames("_Idle", 10, factory)
+                self.fsm._on_stop_move(self.dt)
 
             renderer.clear((255, 255, 255))
             renderer.copy(
@@ -158,8 +153,8 @@ def split_image(image_path: str, output_path: str = "Output/"):
         cr.save(output_path + f"output{i}.png")
 
 
-
 if __name__ == "__main__":
     split_image("./Assets/_Run.png", output_path="Assets/_Run/")
     split_image("./Assets/_Idle.png", output_path="Assets/_Idle/")
-    #hello vc
+    screen = Screen()
+    screen.anim()
