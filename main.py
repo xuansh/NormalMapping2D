@@ -171,5 +171,7 @@ def split_image(image_path: str, output_path: str = "Output/"):
 if __name__ == "__main__":
     split_image("./Assets/_Run.png", output_path="Assets/_Run/")
     split_image("./Assets/_Idle.png", output_path="Assets/_Idle/")
+    split_image("./Assets/_Idle_normal.png", output_path="Assets/_Idle_normal/")
+    
     screen = Screen()
     screen.anim(scale=3)
