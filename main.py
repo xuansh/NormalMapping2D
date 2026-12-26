@@ -102,7 +102,7 @@ class Screen:
     dt: float = 0
 
     def __init__(self):
-        self.player = Player(0, 100, 150)
+        self.player = Player(0, 300, 150)
         self.fsm = FSM(self.player)
 
     def anim(self, scale: int = 1):
