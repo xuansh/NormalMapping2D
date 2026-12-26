@@ -19,3 +19,9 @@ Finally, you can enjoy my Frame Animation.
 What? You ask me where the normal mapping is? 
 I don't know, either.
 babe I'm learning.
+
+**You can get the normal map of any pixel png by use Tools/pixel_normal**
+~~~
+python Tools/pixel_normals/pixel_normals.py path -o output_path
+~~~
+The path and output_path is you need to complete.
