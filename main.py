@@ -7,11 +7,13 @@ from enum import Enum
 import numpy as np
 from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 
+from Debugs.debug import show_fps
+
 DURING_FRAME = 60
 
 # global parameter
 sdl2.ext.init()
-sdl2.SDL_SetHint(sdl2.SDL_HINT_RENDER_SCALE_QUALITY, b"2")
+sdl2.SDL_SetHint(sdl2.SDL_HINT_RENDER_SCALE_QUALITY, b"0")
 window = sdl2.ext.Window("This is my 2D normal mapping demo.", size=(640, 480))
 window.show()
 renderer = sdl2.ext.Renderer(window)
@@ -122,6 +124,7 @@ class Screen:
                 RELATED: #2
             """
             
+            
             # print(f"FPS: {1/self.dt}")
 
             now_ticks = sdl2.SDL_GetTicks()
@@ -158,6 +161,7 @@ class Screen:
 
             texture = sdl2.ext.Texture(renderer, surface)
             renderer.clear((255, 255, 255))
+            show_fps(renderer, self.dt)
             renderer.copy(
                 texture,
                 dstrect=(
