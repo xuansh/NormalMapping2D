@@ -9,7 +9,7 @@ from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 
 from Debugs.debug import show_fps
 
-DURING_FRAME = 60
+DURING_FRAME = 55
 
 # global parameter
 sdl2.ext.init()
@@ -44,10 +44,13 @@ class Player:
 
         self.now_frame = self.get_frame("Idle", 0)
 
-    def get_frame(self, anim_name: str, index: int):
+    def get_frame(self, anim_name: str, index: int, flip=False):
         l_vec = [light_pos[0] - self.x, light_pos[1] - self.y, light_pos[2]]
         src_pixels_a_arr, N_arr = self.all_frames[anim_name]
-        bgra = apply_normal_map_lighting(src_pixels_a_arr[index], N_arr[index], l_vec)
+        pixels = src_pixels_a_arr[index]
+        if flip:
+            pixels = pixels[:, ::-1, :]
+        bgra = apply_normal_map_lighting(pixels, N_arr[index], l_vec)
         return bgra
 
 
@@ -70,36 +73,36 @@ class FSM:
         self.player = player
 
         # 初始化player的frame 和 fsm的state
-        self.player.now_frame = self.player.get_frame("Idle", self.player.frame_index)
         self.state = State.Idle
         self.direction = Direction.Right
+        self.player.now_frame = self.player.get_frame(
+            "Idle",
+            self.player.frame_index,
+            flip=(self.direction == Direction.Left),
+        )
 
     # event
     def _on_move_right(self, dt: float):
         self.player.x += self.player.speed * dt
-        if self.state == State.Idle:
-            self.direction = Direction.Right
-            self.state = State.Run
-        self.player.now_frame = self.player.get_frame("Run", self.player.frame_index)
+        self.direction = Direction.Right
+        self.state = State.Run
+
 
     def _on_move_left(self, dt: float):
         self.player.x -= self.player.speed * dt
-        if self.state == State.Idle:
-            self.direction = Direction.Left
-            self.state = State.Run
-        self.player.now_frame = self.player.get_frame("Run", self.player.frame_index)
+        self.direction = Direction.Left
+        self.state = State.Run
+
 
     def _on_stop_move(self, dt: float):
         if self.state == State.Run:
             self.state = State.Idle
-        self.player.now_frame = self.player.get_frame("Idle", self.player.frame_index)
-
 
 class Screen:
     dt: float = 0
 
     def __init__(self):
-        self.player = Player(0, 100, 120)
+        self.player = Player(0, 100, 150)
         self.fsm = FSM(self.player)
 
     def anim(self, scale: int = 1):
@@ -119,13 +122,6 @@ class Screen:
             current_counter = sdl2.SDL_GetPerformanceCounter()
             self.dt = (current_counter - last_counter) / freq
             last_counter = current_counter
-            
-            """ TODO(@vc920920)：这里是帧数 可以新建一个脚本来在左上角显示帧数
-                RELATED: #2
-            """
-            
-            
-            # print(f"FPS: {1/self.dt}")
 
             now_ticks = sdl2.SDL_GetTicks()
             if now_ticks - last_ticks > DURING_FRAME:
@@ -133,7 +129,9 @@ class Screen:
                 frame_count = len(self.player.all_frames[anim_name][0])
                 self.player.frame_index = (self.player.frame_index + 1) % frame_count
                 self.player.now_frame = self.player.get_frame(
-                    anim_name, self.player.frame_index
+                    anim_name,
+                    self.player.frame_index,
+                    flip=self.fsm.direction == Direction.Left,
                 )
                 last_ticks = now_ticks
             bgra = self.player.now_frame
@@ -161,7 +159,9 @@ class Screen:
 
             texture = sdl2.ext.Texture(renderer, surface)
             renderer.clear((255, 255, 255))
+            
             show_fps(renderer, self.dt)
+            
             renderer.copy(
                 texture,
                 dstrect=(
@@ -169,11 +169,6 @@ class Screen:
                     int(self.player.y),
                     W * scale,
                     H * scale,
-                ),
-                flip=(
-                    render.SDL_FLIP_NONE
-                    if self.fsm.direction == Direction.Right
-                    else render.SDL_FLIP_HORIZONTAL
                 ),
             )
             renderer.present()
@@ -210,6 +205,7 @@ def split_image(image_path: str, output_path: str = "Output/"):
         cr = cr.crop(finals)
         cr.save(output_path + f"output{i}.png")
 
+
 def split_all():
     split_image("./Assets/_Run.png", output_path="Assets/_Run/")
     split_image("./Assets/_Run_normal.png", output_path="Assets/_Run_normal/")
@@ -220,4 +216,4 @@ def split_all():
 if __name__ == "__main__":
 
     screen = Screen()
-    screen.anim(scale=3)
+    screen.anim(scale=2)
