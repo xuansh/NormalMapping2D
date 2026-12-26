@@ -8,12 +8,12 @@ import os
 ## 传的是图片文件夹的路径 不是单个图片路径 例如: 你应该传Assets/_Run 而不是Assets/_Run/output0.png
 def init_normal_map_lighting(src_path, src_nm_path):
     src_img_paths = []
-    src_nm_img_path = []
+    src_nm_img_paths = []
     with os.scandir(src_path) as entries:
-        src_img_paths = (e.path for e in entries if e.is_file())
+        src_img_paths = sorted(e.path for e in entries if e.is_file())
 
     with os.scandir(src_nm_path) as entries:
-        src_nm_img_paths = (e.path for e in entries if e.is_file())
+        src_nm_img_paths = sorted(e.path for e in entries if e.is_file())
 
     src_pixel_a_arr = []
     for src_img_path in src_img_paths:
@@ -21,19 +21,20 @@ def init_normal_map_lighting(src_path, src_nm_path):
             Image.open(src_img_path).convert("RGBA"), dtype=np.float32
         )
         src_pixel_a_arr.append(src_pixels_a)
-
+        
     N_arr = []
     for src_nm_img_path in src_nm_img_paths:
         src_nm_pixels = np.asarray(
             Image.open(src_nm_img_path).convert("RGB"), dtype=np.float32
         )
         _N = src_nm_pixels / 255.0 * 2.0 - 1.0
+        print(_N)
         N_arr.append(_N / np.linalg.norm(_N, axis=-1, keepdims=True))
     return src_pixel_a_arr, N_arr
 
 
 def apply_normal_map_lighting(
-    src_pixels_a, src_nm_path, light_direction, min_diffuse=0.3
+    src_pixels_a, N, light_direction, min_diffuse=0.3
 ):
 
     src_pixels = src_pixels_a[..., :3]  # 1
@@ -51,7 +52,7 @@ def apply_normal_map_lighting(
             v = N[i, j]
             diff.append((v[0] * L[0] + v[1] * L[1] + v[2] * L[2]))
         diffuse.append(diff)
-    diffuse = np.clip(diffuse, 0.3, 1.0)
+    diffuse = np.clip(diffuse, min_diffuse, 1.0)
 
     op_pixels = []  # 类型为RGBA
     for i in range(src_pixels.shape[0]):
@@ -75,7 +76,7 @@ def apply_normal_map_lighting(
             op_pixels[:, :, 2],
             op_pixels[:, :, 1],
             op_pixels[:, :, 0],
-            np.full((op_pixels.shape[0], op_pixels[1]), 255, dtype=np.uint8),
+            op_pixels[:, : ,3],
         ]
-    ).transpose(1, 0, 2)
+    )
     return bgra
