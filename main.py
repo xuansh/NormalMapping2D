@@ -33,7 +33,7 @@ class Player:
         self.now_frames: list[sdl2.ext.TextureSprite] = []
         self.all_frames = {}
         
-        self.all_frames['Run'].init_normal_map_lighting('Assets/_Idle')
+        self.all_frames['Idle'] = init_normal_map_lighting('Assets/_Idle', 'Asset/_Idle_normal/')
         
     
     def get_frames(self, anim_name: str, frame_count: int):
