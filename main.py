@@ -210,12 +210,14 @@ def split_image(image_path: str, output_path: str = "Output/"):
         cr = cr.crop(finals)
         cr.save(output_path + f"output{i}.png")
 
-
-if __name__ == "__main__":
+def split_all():
     split_image("./Assets/_Run.png", output_path="Assets/_Run/")
     split_image("./Assets/_Run_normal.png", output_path="Assets/_Run_normal/")
     split_image("./Assets/_Idle.png", output_path="Assets/_Idle/")
     split_image("./Assets/_Idle_normal.png", output_path="Assets/_Idle_normal/")
+
+
+if __name__ == "__main__":
 
     screen = Screen()
     screen.anim(scale=3)
