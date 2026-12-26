@@ -4,6 +4,8 @@ from sdl2 import render
 import sdl2.ext
 from PIL import Image
 from enum import Enum
+import numpy as np
+from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 
 DURING_FRAME = 60
 
@@ -15,6 +17,7 @@ window.show()
 renderer = sdl2.ext.Renderer(window, flags=sdl2.SDL_RENDERER_PRESENTVSYNC)
 factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
 
+light_pos = (50, 50, 50)
 
 class Player:
     x: float = 0
@@ -28,12 +31,15 @@ class Player:
 
         # 预加载所有的frames
         self.now_frames: list[sdl2.ext.TextureSprite] = []
-        self.all_frames: dict[str, list[sdl2.ext.TextureSprite]] = {}
-        self.all_frames["Run"] = self.get_frames("_Run", 10)
-        self.all_frames["Idle"] = self.get_frames("_Idle", 10)
-
+        self.all_frames = {}
+        
+        self.all_frames['Idle'] = init_normal_map_lighting('Assets/_Idle', 'Asset/_Idle_normal/')
+        
+    
     def get_frames(self, anim_name: str, frame_count: int):
         frames = []
+        l_vec = [self.x - light_pos[0], self.y - light_pos[1], 0 - light_pos[2]]
+        pixels = apply_normal_map_lighting()
         for i in range(frame_count):
             path = os.path.join(f"Assets/{anim_name}/", f"output{i}.png")
             frames.append(factory.from_image(path))
@@ -43,7 +49,6 @@ class Player:
 class State(Enum):
     Idle = (0,)
     Run = (1,)
-
 
 class Direction(Enum):
     Left = (0,)
