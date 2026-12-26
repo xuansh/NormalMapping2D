@@ -1,54 +1,70 @@
+# pyright: reportAny=false, reportUnknownMemberType=false, reportUnknownParameterType=false, reportMissingParameterType=false, reportUnknownArgumentType=false, reportUnknownVariableType=false
+
 from PIL import Image
 import numpy as np
+import os
 
-nm_path = "Assets/_Idle_normal/output0.png"
-src_path = "Assets/_Idle/output0.png"
-
-light_direction = [0.5, 0.5, 0.7]
-
-nm_img = Image.open(nm_path)
-src_img = Image.open(src_path)
-
-
-nm_rgb = nm_img.convert("RGB")
-src_rgba = src_img.convert("RGBA")
-
-nm_pixels = np.asarray(nm_rgb, dtype=np.float32)  # (H, W, 3), 0~255
-src_pixels_a = np.asarray(src_rgba, dtype=np.float32)
-src_pixels = src_pixels_a[..., :3]
-alpha = src_pixels_a[..., 3]
-
-_N = nm_pixels / 255.0 * 2.0 - 1.0                   # 解码到 [-1, 1]
-
-N = _N / np.linalg.norm(_N, axis=-1, keepdims=True)
-
-_L = np.array(light_direction, dtype=np.float32)
-
-L = _L / np.linalg.norm(_L, axis=-1, keepdims=True)
-
-diffuse = []
-for i in range(N.shape[0]):
-    diff = []
-    for j in range(N.shape[1]):
-        v = N[i, j]
-        diff.append((v[0]*L[0] + v[1]*L[1] + v[2]*L[2]))
-    diffuse.append(diff)
-diffuse = np.clip(diffuse, 0.3, 1.0)
-
-op_pixels = []
-for i in range(src_pixels.shape[0]):
-    pixels = []
-    for j in range(src_pixels.shape[1]):
-        if alpha[i][j] == 0:
-            pixels.append([0, 0, 0, 0])
-            continue
-        else:
-            tmp_pixels = src_pixels[i][j] * diffuse[i][j]
-            pixels.append([tmp_pixels[0], tmp_pixels[1], tmp_pixels[2], alpha[i][j]])
-    op_pixels.append(pixels)
-
-op_pixels = np.clip(op_pixels, 0, 255).astype(np.uint8)    
-img = Image.fromarray(op_pixels, mode="RGBA")
-img.show()
-
+## 传的是图片文件夹的路径 不是单个图片路径 例如: 你应该传Assets/_Run 而不是Assets/_Run/output0.png
+def init_normal_map_lighting(src_path, src_nm_path):
+    src_img_paths = []
+    src_nm_img_path = []
+    with os.scandir(src_path) as entries:
+        src_img_paths = (e.path for e in entries if e.is_file())
+        
+    with os.scandir(src_nm_path) as entries:
+        src_nm_img_paths = (e.path for e in entries if e.is_file())
     
+    src_imgs = 
+    
+    nm_rgb = nm_img.convert("RGB") #1
+    src_rgba = src_img.convert("RGBA") #1
+
+    nm_pixels = np.asarray(nm_rgb, dtype=np.float32) #1 # (H, W, 3), 0~255 
+    src_pixels_a = np.asarray(src_rgba, dtype=np.float32) #1
+    
+    _N = nm_pixels / 255.0 * 2.0 - 1.0 #1
+    N = _N / np.linalg.norm(_N, axis=-1, keepdims=True) #1
+
+def apply_normal_map_lighting(src_pixels_a, src_nm_path, light_direction, min_diffuse=0.3):
+
+    src_pixels = src_pixels_a[..., :3] #1
+    alpha = src_pixels_a[..., 3] #1
+
+    # -1 ~ 1
+
+    _L = np.array(light_direction, dtype=np.float32)
+    L = _L / np.linalg.norm(_L, axis=-1, keepdims=True)
+
+    diffuse = []
+    for i in range(N.shape[0]):
+        diff = []
+        for j in range(N.shape[1]):
+            v = N[i, j]
+            diff.append((v[0] * L[0] + v[1] * L[1] + v[2] * L[2]))
+        diffuse.append(diff)
+    diffuse = np.clip(diffuse, 0.3, 1.0)
+
+    op_pixels = []  # 类型为RGBA
+    for i in range(src_pixels.shape[0]):
+        pixels = []
+        for j in range(src_pixels.shape[1]):
+            if alpha[i][j] == 0:
+                pixels.append([0, 0, 0, 0])
+                continue
+            else:
+                tmp_pixels = src_pixels[i][j] * diffuse[i][j]
+                pixels.append(
+                    [tmp_pixels[0], tmp_pixels[1], tmp_pixels[2], alpha[i][j]]
+                )
+        op_pixels.append(pixels)
+
+    op_pixels = np.clip(op_pixels, 0, 255).astype(np.uint8)
+
+    # 需要返回 BGRA 格式
+    bgra = np.dstack([
+        op_pixels[:, :, 2],
+        op_pixels[:, :, 1],
+        op_pixels[:, :, 0],
+        np.full((op_pixels.shape[0], op_pixels[1]), 255, dtype=np.uint8),
+    ]).transpose(1, 0, 2)
+    return bgra
