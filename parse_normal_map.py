@@ -4,31 +4,40 @@ from PIL import Image
 import numpy as np
 import os
 
+
 ## 传的是图片文件夹的路径 不是单个图片路径 例如: 你应该传Assets/_Run 而不是Assets/_Run/output0.png
 def init_normal_map_lighting(src_path, src_nm_path):
     src_img_paths = []
     src_nm_img_path = []
     with os.scandir(src_path) as entries:
         src_img_paths = (e.path for e in entries if e.is_file())
-        
+
     with os.scandir(src_nm_path) as entries:
         src_nm_img_paths = (e.path for e in entries if e.is_file())
-    
-    src_imgs = 
-    
-    nm_rgb = nm_img.convert("RGB") #1
-    src_rgba = src_img.convert("RGBA") #1
 
-    nm_pixels = np.asarray(nm_rgb, dtype=np.float32) #1 # (H, W, 3), 0~255 
-    src_pixels_a = np.asarray(src_rgba, dtype=np.float32) #1
-    
-    _N = nm_pixels / 255.0 * 2.0 - 1.0 #1
-    N = _N / np.linalg.norm(_N, axis=-1, keepdims=True) #1
+    src_pixel_a_arr = []
+    for src_img_path in src_img_paths:
+        src_pixels_a = np.asarray(
+            Image.open(src_img_path).convert("RGBA"), dtype=np.float32
+        )
+        src_pixel_a_arr.append(src_pixels_a)
 
-def apply_normal_map_lighting(src_pixels_a, src_nm_path, light_direction, min_diffuse=0.3):
+    N_arr = []
+    for src_nm_img_path in src_nm_img_paths:
+        src_nm_pixels = np.asarray(
+            Image.open(src_nm_img_path).convert("RGB"), dtype=np.float32
+        )
+        _N = src_nm_pixels / 255.0 * 2.0 - 1.0
+        N_arr.append(_N / np.linalg.norm(_N, axis=-1, keepdims=True))
+    return src_pixel_a_arr, N_arr
 
-    src_pixels = src_pixels_a[..., :3] #1
-    alpha = src_pixels_a[..., 3] #1
+
+def apply_normal_map_lighting(
+    src_pixels_a, src_nm_path, light_direction, min_diffuse=0.3
+):
+
+    src_pixels = src_pixels_a[..., :3]  # 1
+    alpha = src_pixels_a[..., 3]  # 1
 
     # -1 ~ 1
 
@@ -61,10 +70,12 @@ def apply_normal_map_lighting(src_pixels_a, src_nm_path, light_direction, min_di
     op_pixels = np.clip(op_pixels, 0, 255).astype(np.uint8)
 
     # 需要返回 BGRA 格式
-    bgra = np.dstack([
-        op_pixels[:, :, 2],
-        op_pixels[:, :, 1],
-        op_pixels[:, :, 0],
-        np.full((op_pixels.shape[0], op_pixels[1]), 255, dtype=np.uint8),
-    ]).transpose(1, 0, 2)
+    bgra = np.dstack(
+        [
+            op_pixels[:, :, 2],
+            op_pixels[:, :, 1],
+            op_pixels[:, :, 0],
+            np.full((op_pixels.shape[0], op_pixels[1]), 255, dtype=np.uint8),
+        ]
+    ).transpose(1, 0, 2)
     return bgra

@@ -5,7 +5,7 @@ import sdl2.ext
 from PIL import Image
 from enum import Enum
 import numpy as np
-from parse_normal_map import apply_normal_map_lighting
+from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 
 DURING_FRAME = 60
 
@@ -31,12 +31,10 @@ class Player:
 
         # 预加载所有的frames
         self.now_frames: list[sdl2.ext.TextureSprite] = []
-        self.all_frames: dict[str, list[sdl2.ext.TextureSprite]] = {}
-        self.all_frames["Run"] = self.get_frames("_Run", 10)
-        self.all_frames["Idle"] = self.get_frames("_Idle", 10)
+        self.all_frames = {}
         
-    def init_frames(self):
-        ...
+        self.all_frames['Run'].init_normal_map_lighting('Assets/_Idle')
+        
     
     def get_frames(self, anim_name: str, frame_count: int):
         frames = []
