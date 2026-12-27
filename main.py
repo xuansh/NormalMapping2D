@@ -102,7 +102,7 @@ class Screen:
     dt: float = 0
 
     def __init__(self):
-        self.player = Player(0, 100, 150)
+        self.player = Player(0, 300, 150)
         self.fsm = FSM(self.player)
 
     def anim(self, scale: int = 1):
@@ -162,6 +162,19 @@ class Screen:
             
             show_fps(renderer, self.dt)
             
+            # show the light
+            lx, ly = light_pos[0], light_pos[1]
+            red = sdl2.ext.Color(255, 0, 0)
+            r = 6
+            renderer.draw_line([(lx - r, ly), (lx + r, ly)], red)   # 横
+            renderer.draw_line([(lx, ly - r), (lx, ly + r)], red)   # 竖
+            renderer.draw_rect((lx - r, ly - r, 2 * r, 2 * r), red) # 外框
+
+            #show line between player and light
+            cx = int(self.player.x + W * scale / 2)
+            cy = int(self.player.y + H * scale / 2)
+            renderer.draw_line([(lx, ly), (cx, cy)], sdl2.ext.Color(255, 160, 0))
+
             renderer.copy(
                 texture,
                 dstrect=(

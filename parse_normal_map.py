@@ -28,7 +28,6 @@ def init_normal_map_lighting(src_path, src_nm_path):
             Image.open(src_nm_img_path).convert("RGB"), dtype=np.float32
         )
         _N = src_nm_pixels / 255.0 * 2.0 - 1.0
-        print(_N)
         N_arr.append(_N / np.linalg.norm(_N, axis=-1, keepdims=True))
     return src_pixel_a_arr, N_arr
 
