@@ -9,19 +9,19 @@ from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 
 from Debugs.debug import draw_fps_overlay, draw_light_marker, draw_line_to_light
 
+
+
 DURING_FRAME = 55
 SCALE = 2
-LIGHT_POSITION = np.array([100, 290, 100], dtype=np.float32)
+LIGHT_POSITION = np.array([240, 290, 100], dtype=np.float32)
 
 # global parameter
 sdl2.ext.init()
 sdl2.SDL_SetHint(sdl2.SDL_HINT_RENDER_SCALE_QUALITY, b"0")
 window = sdl2.ext.Window("This is my 2D normal mapping demo.", size=(640, 480))
 window.show()
-renderer = sdl2.ext.Renderer(window)
+renderer = sdl2.ext.Renderer(window, flags=sdl2.SDL_RENDERER_PRESENTVSYNC)
 factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
-
-
 
 
 class Player:
@@ -47,12 +47,18 @@ class Player:
         self.now_frame = self.get_frame("Idle", 0)
 
     def get_frame(self, anim_name: str, index: int, flip=False):
-        l_vec = [(LIGHT_POSITION[0] - self.x), -(LIGHT_POSITION[1] - self.y), LIGHT_POSITION[2]]
+        l_vec = [
+            (LIGHT_POSITION[0] - self.x),
+            -(LIGHT_POSITION[1] - self.y),
+            LIGHT_POSITION[2],
+        ]
         src_pixels_a_arr, N_arr = self.all_frames[anim_name]
         pixels = src_pixels_a_arr[index]
         if flip:
             pixels = pixels[:, ::-1, :]
-        bgra = apply_normal_map_lighting(pixels, N_arr[index], LIGHT_POSITION, (self.x, self.y), SCALE)
+        bgra = apply_normal_map_lighting(
+            pixels, N_arr[index], LIGHT_POSITION, (self.x, self.y), SCALE
+        )
         return bgra
 
 
@@ -89,16 +95,15 @@ class FSM:
         self.direction = Direction.Right
         self.state = State.Run
 
-
     def _on_move_left(self, dt: float):
         self.player.x -= self.player.speed * dt
         self.direction = Direction.Left
         self.state = State.Run
 
-
     def _on_stop_move(self, dt: float):
         if self.state == State.Run:
             self.state = State.Idle
+
 
 class Screen:
     dt: float = 0
@@ -116,6 +121,7 @@ class Screen:
 
         last_counter = sdl2.SDL_GetPerformanceCounter()
         freq = sdl2.SDL_GetPerformanceFrequency()
+        
         while Running:
             for event in sdl2.ext.get_events():
                 if event.type == sdl2.SDL_QUIT:
@@ -129,7 +135,13 @@ class Screen:
             if now_ticks - last_ticks > DURING_FRAME:
                 anim_name = "Run" if self.fsm.state == State.Run else "Idle"
                 frame_count = len(self.player.all_frames[anim_name][0])
+                # tmp
+                fct += 1
+                if fct % 60 == 0:
+                    print(f"RSS: {rss_mb():.2f} MB")
+                    
                 self.player.frame_index = (self.player.frame_index + 1) % frame_count
+                
                 self.player.now_frame = self.player.get_frame(
                     anim_name,
                     self.player.frame_index,
@@ -138,44 +150,56 @@ class Screen:
                 last_ticks = now_ticks
             bgra = self.player.now_frame
             H, W, _ = bgra.shape
-            buf = np.ascontiguousarray(bgra)
-            surface = sdl2.SDL_CreateRGBSurfaceFrom(
-                buf.ctypes.data,
-                W,
-                H,
-                32,
-                W * 4,
-                0x00FF0000,
-                0x0000FF00,
-                0x000000FF,
-                0xFF000000,
-            )
-            surface._buffer = buf
-
-            if keys[sdl2.SDL_SCANCODE_RIGHT]:
-                self.fsm._on_move_right(self.dt)
-            elif keys[sdl2.SDL_SCANCODE_LEFT]:
-                self.fsm._on_move_left(self.dt)
-            else:
-                self.fsm._on_stop_move(self.dt)
-
-            texture = sdl2.ext.Texture(renderer, surface)
-            renderer.clear((255, 255, 255))
             
-            draw_fps_overlay(renderer, self.dt)
-            draw_light_marker(renderer, LIGHT_POSITION)
-            draw_line_to_light(renderer, (self.player.x, self.player.y), LIGHT_POSITION, W, H, SCALE)
-            
-            renderer.copy(
-                texture,
-                dstrect=(
-                    int(self.player.x),
-                    int(self.player.y),
-                    W * SCALE,
-                    H * SCALE,
-                ),
-            )
-            renderer.present()
+            try:
+                surface = sdl2.SDL_CreateRGBSurfaceWithFormat(
+                    0, W, H, 32, sdl2.SDL_PIXELFORMAT_ARGB8888
+                )
+                if not surface:
+                    raise RuntimeError(f"SDL_CreateRGBSurface failed: W={W}, H={H}")
+                view = sdl2.ext.pixels3d(surface, transpose=False)  # shape: (H, W, 4)
+                view[:, :, :] = bgra  # 直接拷贝
+                
+                del view
+                view = None
+                texture = sdl2.ext.Texture(renderer, surface)
+
+                if keys[sdl2.SDL_SCANCODE_RIGHT]:
+                    self.fsm._on_move_right(self.dt)
+                elif keys[sdl2.SDL_SCANCODE_LEFT]:
+                    self.fsm._on_move_left(self.dt)
+                else:
+                    self.fsm._on_stop_move(self.dt)
+
+                renderer.clear((255, 255, 255))
+
+                draw_fps_overlay(renderer, self.dt)
+                draw_light_marker(renderer, LIGHT_POSITION)
+                draw_line_to_light(
+                    renderer, (self.player.x, self.player.y), LIGHT_POSITION, W, H, SCALE
+                )
+
+                renderer.copy(
+                    texture,
+                    dstrect=(
+                        int(self.player.x),
+                        int(self.player.y),
+                        W * SCALE,
+                        H * SCALE,
+                    ),
+                )
+                renderer.present()
+            finally:
+                # 释放内存
+                if view is not None:
+                    del view
+                    view = None
+                if texture is not None:
+                    texture.destroy()
+                    texture = None
+                if surface is not None:
+                    sdl2.SDL_FreeSurface(surface)
+                    surface = None
 
 
 def split_image(image_path: str, output_path: str = "Output/"):

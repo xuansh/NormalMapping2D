@@ -5,16 +5,23 @@ FONT_MANAGER = sdl2.ext.FontManager(
     font_path="./Assets/fonts/NotoSans-Regular.ttf", size=24
 )
 
-text_surface = None
-text_texture = None
-
 times = 0
 frames = 0
 fps = 0
 
+# ##
+# def rss_mb():
+#     with open("/proc/self/status") as f:
+#         for line in f:
+#             if line.startswith("VmRSS"):
+#                 return int(line.split()[1]) / 1024
+#     return 0
+# ##
 
+# TODO(@vc920): 把上面的内存占用加上ovo
+# Related: #7
 def draw_fps_overlay(renderer, dt):
-    global times, frames, fps, text_surface, text_texture
+    global times, frames, fps
 
     times += dt
     frames += 1
@@ -30,6 +37,13 @@ def draw_fps_overlay(renderer, dt):
     renderer.copy(
         text_texture, dstrect=(10, 10, text_texture.size[0], text_texture.size[1])
     )
+    text_texture.destroy()
+    sdl2.SDL_FreeSurface(text_surface)
+    text_surface = None
+    text_texture = None
+    
+    
+
 
 # show the light
 def draw_light_marker(renderer, light_pos, color=sdl2.ext.Color(255, 0, 0), r=6):
