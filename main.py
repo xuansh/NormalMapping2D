@@ -14,11 +14,13 @@ from Debugs.debug import draw_fps_overlay, draw_light_marker, draw_line_to_light
 DURING_FRAME = 55
 SCALE = 2
 LIGHT_POSITION = np.array([240, 290, 100], dtype=np.float32)
+PLATER_INIT_POSITION = (0, 315)
+PLAYER_INIT_SPEED = 150
 
 # global parameter
 sdl2.ext.init()
 sdl2.SDL_SetHint(sdl2.SDL_HINT_RENDER_SCALE_QUALITY, b"0")
-window = sdl2.ext.Window("This is my 2D normal mapping demo.", size=(640, 480))
+window = sdl2.ext.Window("This is my 2D normal mapping demo.", size=(768, 448))
 window.show()
 renderer = sdl2.ext.Renderer(window, flags=sdl2.SDL_RENDERER_PRESENTVSYNC)
 factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
@@ -108,9 +110,10 @@ class FSM:
 class Screen:
     dt: float = 0
 
-    def __init__(self):
-        self.player = Player(0, 300, 150)
+    def __init__(self, bg_img_path: str):
+        self.player = Player(PLATER_INIT_POSITION[0], PLATER_INIT_POSITION[1], PLAYER_INIT_SPEED)
         self.fsm = FSM(self.player)
+        self.bg_img_path = bg_img_path
 
     def anim(self):
         W: int
@@ -135,10 +138,6 @@ class Screen:
             if now_ticks - last_ticks > DURING_FRAME:
                 anim_name = "Run" if self.fsm.state == State.Run else "Idle"
                 frame_count = len(self.player.all_frames[anim_name][0])
-                # tmp
-                fct += 1
-                if fct % 60 == 0:
-                    print(f"RSS: {rss_mb():.2f} MB")
                     
                 self.player.frame_index = (self.player.frame_index + 1) % frame_count
                 
@@ -172,13 +171,16 @@ class Screen:
                     self.fsm._on_stop_move(self.dt)
 
                 renderer.clear((255, 255, 255))
-
+                self.draw_bg()
+                
                 draw_fps_overlay(renderer, self.dt)
                 draw_light_marker(renderer, LIGHT_POSITION)
                 draw_line_to_light(
                     renderer, (self.player.x, self.player.y), LIGHT_POSITION, W, H, SCALE
                 )
-
+                
+                
+                
                 renderer.copy(
                     texture,
                     dstrect=(
@@ -200,7 +202,11 @@ class Screen:
                 if surface is not None:
                     sdl2.SDL_FreeSurface(surface)
                     surface = None
-
+    
+    def draw_bg(self):
+        bg_factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
+        bg_sprite = factory.from_image(self.bg_img_path)
+        renderer.copy(bg_sprite, dstrect=(0, 0, bg_sprite.size[0] * 2, bg_sprite.size[1] * 2))
 
 def split_image(image_path: str, output_path: str = "Output/"):
     per_frame_width = 120
@@ -242,6 +248,7 @@ def split_all():
 
 
 if __name__ == "__main__":
-
-    screen = Screen()
+    
+    bg_img_path = "Assets/country_tiles_night_384x224.png"
+    screen = Screen(bg_img_path)
     screen.anim()
