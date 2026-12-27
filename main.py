@@ -19,7 +19,7 @@ window.show()
 renderer = sdl2.ext.Renderer(window)
 factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
 
-light_pos = (100, 150, 100)
+light_pos = (100, 290, 100)
 
 
 class Player:
@@ -45,7 +45,7 @@ class Player:
         self.now_frame = self.get_frame("Idle", 0)
 
     def get_frame(self, anim_name: str, index: int, flip=False):
-        l_vec = [light_pos[0] - self.x, light_pos[1] - self.y, light_pos[2]]
+        l_vec = [(light_pos[0] - self.x), -(light_pos[1] - self.y), light_pos[2]]
         src_pixels_a_arr, N_arr = self.all_frames[anim_name]
         pixels = src_pixels_a_arr[index]
         if flip:

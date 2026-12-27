@@ -33,16 +33,17 @@ def init_normal_map_lighting(src_path, src_nm_path):
 
 
 def apply_normal_map_lighting(
-    src_pixels_a, N, light_direction, min_diffuse=0.3
+    src_pixels_a, N, light_pos, min_diffuse=0.3
 ):
 
-    src_pixels = src_pixels_a[..., :3]  # 1
+    src_pixels = src_pixels_a[  ..., :3]  # 1
     alpha = src_pixels_a[..., 3]  # 1
 
     # -1 ~ 1
-
-    _L = np.array(light_direction, dtype=np.float32)
-    L = _L / np.linalg.norm(_L, axis=-1, keepdims=True)
+    
+    
+    # _L = np.array(light_direction, dtype=np.float32)
+    # L = _L / np.linalg.norm(_L, axis=-1, keepdims=True)
 
     diffuse = []
     for i in range(N.shape[0]):
