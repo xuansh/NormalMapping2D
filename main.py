@@ -10,6 +10,8 @@ from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 from Debugs.debug import draw_fps_overlay, draw_light_marker, draw_line_to_light
 
 DURING_FRAME = 55
+SCALE = 2
+LIGHT_POSITION = np.array([100, 290, 100], dtype=np.float32)
 
 # global parameter
 sdl2.ext.init()
@@ -19,7 +21,7 @@ window.show()
 renderer = sdl2.ext.Renderer(window)
 factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
 
-light_pos = (100, 290, 100)
+
 
 
 class Player:
@@ -45,12 +47,12 @@ class Player:
         self.now_frame = self.get_frame("Idle", 0)
 
     def get_frame(self, anim_name: str, index: int, flip=False):
-        l_vec = [(light_pos[0] - self.x), -(light_pos[1] - self.y), light_pos[2]]
+        l_vec = [(LIGHT_POSITION[0] - self.x), -(LIGHT_POSITION[1] - self.y), LIGHT_POSITION[2]]
         src_pixels_a_arr, N_arr = self.all_frames[anim_name]
         pixels = src_pixels_a_arr[index]
         if flip:
             pixels = pixels[:, ::-1, :]
-        bgra = apply_normal_map_lighting(pixels, N_arr[index], l_vec)
+        bgra = apply_normal_map_lighting(pixels, N_arr[index], LIGHT_POSITION, (self.x, self.y), SCALE)
         return bgra
 
 
@@ -105,7 +107,7 @@ class Screen:
         self.player = Player(0, 300, 150)
         self.fsm = FSM(self.player)
 
-    def anim(self, scale: int = 1):
+    def anim(self):
         W: int
         H: int
         Running = True
@@ -161,16 +163,16 @@ class Screen:
             renderer.clear((255, 255, 255))
             
             draw_fps_overlay(renderer, self.dt)
-            draw_light_marker(renderer, light_pos)
-            draw_line_to_light(renderer, (self.player.x, self.player.y), light_pos, W, H, scale)
+            draw_light_marker(renderer, LIGHT_POSITION)
+            draw_line_to_light(renderer, (self.player.x, self.player.y), LIGHT_POSITION, W, H, SCALE)
             
             renderer.copy(
                 texture,
                 dstrect=(
                     int(self.player.x),
                     int(self.player.y),
-                    W * scale,
-                    H * scale,
+                    W * SCALE,
+                    H * SCALE,
                 ),
             )
             renderer.present()
@@ -218,4 +220,4 @@ def split_all():
 if __name__ == "__main__":
 
     screen = Screen()
-    screen.anim(scale=2)
+    screen.anim()

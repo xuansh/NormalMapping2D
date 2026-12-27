@@ -33,7 +33,7 @@ def init_normal_map_lighting(src_path, src_nm_path):
 
 
 def apply_normal_map_lighting(
-    src_pixels_a, N, light_pos, min_diffuse=0.3
+    src_pixels_a, N, light_pos, player_pos, scale, min_diffuse=0.3, max_diffuse=1.0
 ):
 
     src_pixels = src_pixels_a[  ..., :3]  # 1
@@ -46,23 +46,21 @@ def apply_normal_map_lighting(
     # L = _L / np.linalg.norm(_L, axis=-1, keepdims=True)
 
     diffuse = []
+    op_pixels = []  # 类型为RGBA
     for i in range(N.shape[0]):
-        diff = []
+        pixels = []
         for j in range(N.shape[1]):
             v = N[i, j]
-            diff.append((v[0] * L[0] + v[1] * L[1] + v[2] * L[2]))
-        diffuse.append(diff)
-    diffuse = np.clip(diffuse, min_diffuse, 1.0)
-
-    op_pixels = []  # 类型为RGBA
-    for i in range(src_pixels.shape[0]):
-        pixels = []
-        for j in range(src_pixels.shape[1]):
+            L = light_pos - (player_pos[0] + j * scale, player_pos[1] + i * scale, 0)
+            # 法线图是 OpenGL 格式（+G 朝上）
+            L[1] *= -1
+            L /= np.linalg.norm(L, axis=-1, keepdims=True)
+            diff = max(min_diffuse, min((v[0] * L[0] + v[1] * L[1] + v[2] * L[2]), max_diffuse))
             if alpha[i][j] == 0:
                 pixels.append([0, 0, 0, 0])
                 continue
             else:
-                tmp_pixels = src_pixels[i][j] * diffuse[i][j]
+                tmp_pixels = src_pixels[i][j] * diff
                 pixels.append(
                     [tmp_pixels[0], tmp_pixels[1], tmp_pixels[2], alpha[i][j]]
                 )
