@@ -7,7 +7,7 @@ from enum import Enum
 import numpy as np
 from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 
-from Debugs.debug import show_fps
+from Debugs.debug import draw_fps_overlay, draw_light_marker, draw_line_to_light
 
 DURING_FRAME = 55
 
@@ -160,21 +160,10 @@ class Screen:
             texture = sdl2.ext.Texture(renderer, surface)
             renderer.clear((255, 255, 255))
             
-            show_fps(renderer, self.dt)
+            draw_fps_overlay(renderer, self.dt)
+            draw_light_marker(renderer, light_pos)
+            draw_line_to_light(renderer, (self.player.x, self.player.y), light_pos, W, H, scale)
             
-            # show the light
-            lx, ly = light_pos[0], light_pos[1]
-            red = sdl2.ext.Color(255, 0, 0)
-            r = 6
-            renderer.draw_line([(lx - r, ly), (lx + r, ly)], red)   # 横
-            renderer.draw_line([(lx, ly - r), (lx, ly + r)], red)   # 竖
-            renderer.draw_rect((lx - r, ly - r, 2 * r, 2 * r), red) # 外框
-
-            #show line between player and light
-            cx = int(self.player.x + W * scale / 2)
-            cy = int(self.player.y + H * scale / 2)
-            renderer.draw_line([(lx, ly), (cx, cy)], sdl2.ext.Color(255, 160, 0))
-
             renderer.copy(
                 texture,
                 dstrect=(
