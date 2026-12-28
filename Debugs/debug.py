@@ -19,7 +19,16 @@ fps = 0
 # ##
 
 # TODO(@vc920): 把上面的内存占用加上ovo
-# Related: #7
+#               我已经把rss_mb()写好了 返回出来是个小数 f"RSS: {rss_mb():.2f} MB") 这么接在FPS后面就好
+# Related: #7 https://github.com/xuansh/NormalMapping2D/issues/7
+
+
+# TODO(@vc920): 再加个Player的坐标 光源的坐标 角色的状态
+#               所以 显示出来应该是这样的 FPS: 144 | 内存: 114 MB | Player坐标: (100, 100) | 光源坐标: (0, 60)
+#               *** 看一下issue ***
+#               ***** 要在Debug/draw_info_overlay这个分支下进行 *****
+# Related: #9 https://github.com/xuansh/NormalMapping2D/issues/9
+
 def draw_fps_overlay(renderer, dt):
     global times, frames, fps
 
