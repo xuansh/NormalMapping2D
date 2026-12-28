@@ -9,16 +9,18 @@ from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 
 from Debugs.debug import draw_fps_overlay, draw_light_marker, draw_line_to_light
 
-
-
 DURING_FRAME = 55
 SCALE = 2
-LIGHT_POSITION = np.array([240, 290, 100], dtype=np.float32)
+LIGHT_POSITION = np.array([0, 60, 100], dtype=np.float32)
+PLATER_INIT_POSITION = (0, 0)
+PLAYER_INIT_SPEED = 150
+CAMERA_OFFSET = (0, 90)
+WINDOW_SIZE = (768, 448)
 
 # global parameter
 sdl2.ext.init()
 sdl2.SDL_SetHint(sdl2.SDL_HINT_RENDER_SCALE_QUALITY, b"0")
-window = sdl2.ext.Window("This is my 2D normal mapping demo.", size=(640, 480))
+window = sdl2.ext.Window("This is my 2D normal mapping demo.", size=WINDOW_SIZE)
 window.show()
 renderer = sdl2.ext.Renderer(window, flags=sdl2.SDL_RENDERER_PRESENTVSYNC)
 factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
@@ -47,17 +49,20 @@ class Player:
         self.now_frame = self.get_frame("Idle", 0)
 
     def get_frame(self, anim_name: str, index: int, flip=False):
-        l_vec = [
-            (LIGHT_POSITION[0] - self.x),
-            -(LIGHT_POSITION[1] - self.y),
-            LIGHT_POSITION[2],
-        ]
         src_pixels_a_arr, N_arr = self.all_frames[anim_name]
         pixels = src_pixels_a_arr[index]
+        N = N_arr[index]
         if flip:
             pixels = pixels[:, ::-1, :]
+            N = N[:, ::-1, :].copy()
+            N[..., 0] *= -1
         bgra = apply_normal_map_lighting(
-            pixels, N_arr[index], LIGHT_POSITION, (self.x, self.y), SCALE
+            pixels,
+            N_arr[index],
+            LIGHT_POSITION,
+            (self.x, self.y),
+            SCALE,
+            brightness=1.6,
         )
         return bgra
 
@@ -70,6 +75,33 @@ class State(Enum):
 class Direction(Enum):
     Left = (0,)
     Right = (1,)
+
+
+class Camera:
+    x: float
+    y: float
+    view_w: int
+    view_h: int
+    offset_x: float
+    offset_y: float
+
+    def __init__(self, view_w, view_h, zoom=1):
+        self.x = 0.0
+        self.y = 0.0
+        self.view_w = view_w
+        self.view_h = view_h
+        self.zoom = zoom
+
+    def follow(self, target_x, target_y):
+        self.x = target_x - self.view_w / 2
+        self.y = target_y - self.view_h / 2
+
+    def world_to_camera(self, wx, wy):
+        return wx - self.x, wy - self.y
+
+    def update_camera(self, player_pos):
+        self.x = player_pos[0]
+        self.y = player_pos[1]
 
 
 class FSM:
@@ -108,9 +140,18 @@ class FSM:
 class Screen:
     dt: float = 0
 
-    def __init__(self):
-        self.player = Player(0, 300, 150)
+    def __init__(self, bg_img_path: str):
+        self.player = Player(
+            PLATER_INIT_POSITION[0], PLATER_INIT_POSITION[1], PLAYER_INIT_SPEED
+        )
         self.fsm = FSM(self.player)
+        self.bg_img_path = bg_img_path
+        # self.camera = Camera()
+        self.camera = Camera(WINDOW_SIZE[0], WINDOW_SIZE[1])
+        # 提前创建背景的factory
+        self.bg_factory = sdl2.ext.SpriteFactory(sdl2.ext.TEXTURE, renderer=renderer)
+        self.bg_sprite = self.bg_factory.from_image(self.bg_img_path)
+        
 
     def anim(self):
         W: int
@@ -121,7 +162,7 @@ class Screen:
 
         last_counter = sdl2.SDL_GetPerformanceCounter()
         freq = sdl2.SDL_GetPerformanceFrequency()
-        
+
         while Running:
             for event in sdl2.ext.get_events():
                 if event.type == sdl2.SDL_QUIT:
@@ -135,13 +176,9 @@ class Screen:
             if now_ticks - last_ticks > DURING_FRAME:
                 anim_name = "Run" if self.fsm.state == State.Run else "Idle"
                 frame_count = len(self.player.all_frames[anim_name][0])
-                # tmp
-                fct += 1
-                if fct % 60 == 0:
-                    print(f"RSS: {rss_mb():.2f} MB")
-                    
+
                 self.player.frame_index = (self.player.frame_index + 1) % frame_count
-                
+
                 self.player.now_frame = self.player.get_frame(
                     anim_name,
                     self.player.frame_index,
@@ -150,7 +187,10 @@ class Screen:
                 last_ticks = now_ticks
             bgra = self.player.now_frame
             H, W, _ = bgra.shape
-            
+
+            # 让相机跟随Player
+            self.camera.follow(self.player.x, self.player.y)
+
             try:
                 surface = sdl2.SDL_CreateRGBSurfaceWithFormat(
                     0, W, H, 32, sdl2.SDL_PIXELFORMAT_ARGB8888
@@ -159,7 +199,7 @@ class Screen:
                     raise RuntimeError(f"SDL_CreateRGBSurface failed: W={W}, H={H}")
                 view = sdl2.ext.pixels3d(surface, transpose=False)  # shape: (H, W, 4)
                 view[:, :, :] = bgra  # 直接拷贝
-                
+
                 del view
                 view = None
                 texture = sdl2.ext.Texture(renderer, surface)
@@ -172,18 +212,33 @@ class Screen:
                     self.fsm._on_stop_move(self.dt)
 
                 renderer.clear((255, 255, 255))
+                self.draw_bg()
 
                 draw_fps_overlay(renderer, self.dt)
-                draw_light_marker(renderer, LIGHT_POSITION)
-                draw_line_to_light(
-                    renderer, (self.player.x, self.player.y), LIGHT_POSITION, W, H, SCALE
+
+                sx, sy = self.camera.world_to_camera(self.player.x, self.player.y)
+                off_sx, off_sy = sx + CAMERA_OFFSET[0], sy + CAMERA_OFFSET[1]
+                lx, ly = self.camera.world_to_camera(
+                    LIGHT_POSITION[0], LIGHT_POSITION[1]
                 )
+                draw_light_marker(renderer, (lx, ly))
+
+                draw_line_to_light(
+                    renderer,
+                    (off_sx, off_sy),
+                    (lx, ly),
+                    W,
+                    H,
+                    SCALE,
+                )
+
+                sx, sy = self.camera.world_to_camera(self.player.x, self.player.y)
 
                 renderer.copy(
                     texture,
                     dstrect=(
-                        int(self.player.x),
-                        int(self.player.y),
+                        off_sx,
+                        off_sy,
                         W * SCALE,
                         H * SCALE,
                     ),
@@ -200,6 +255,19 @@ class Screen:
                 if surface is not None:
                     sdl2.SDL_FreeSurface(surface)
                     surface = None
+
+    def draw_bg(self):
+
+        tile_w = self.bg_sprite.size[0] * 2
+        tile_h = self.bg_sprite.size[1] * 2
+        base_x = -self.camera.x - WINDOW_SIZE[0] / 2
+        base_y = -self.camera.y - WINDOW_SIZE[1] / 2
+
+        for i in range(3):  # 或根据窗口宽度动态计算需要几块
+            renderer.copy(
+                self.bg_sprite,
+                dstrect=(base_x + i * tile_w, base_y, tile_w, tile_h),
+            )
 
 
 def split_image(image_path: str, output_path: str = "Output/"):
@@ -243,5 +311,6 @@ def split_all():
 
 if __name__ == "__main__":
 
-    screen = Screen()
+    bg_img_path = "Assets/country_tiles_night_384x224.png"
+    screen = Screen(bg_img_path)
     screen.anim()
