@@ -21,7 +21,7 @@ def init_normal_map_lighting(src_path, src_nm_path):
             Image.open(src_img_path).convert("RGBA"), dtype=np.float32
         )
         src_pixel_a_arr.append(src_pixels_a)
-        
+
     N_arr = []
     for src_nm_img_path in src_nm_img_paths:
         src_nm_pixels = np.asarray(
@@ -33,18 +33,20 @@ def init_normal_map_lighting(src_path, src_nm_path):
 
 
 def apply_normal_map_lighting(
-    src_pixels_a, N, light_pos, player_pos, scale, min_diffuse=0.5, max_diffuse=1.5, brightness=2.0
+    src_pixels_a,
+    N,
+    light_pos,
+    player_pos,
+    scale=2,
+    min_diffuse=0.6,
+    max_diffuse=1.5,
+    brightness=1.5,
+    light_color=(1, 0.88, 0.62),
 ):
 
-    src_pixels = src_pixels_a[  ..., :3]  # 1
-    alpha = src_pixels_a[..., 3]  # 1
-
-    # -1 ~ 1
-    
-    
-    # _L = np.array(light_direction, dtype=np.float32)
-    # L = _L / np.linalg.norm(_L, axis=-1, keepdims=True)
-
+    src_pixels = src_pixels_a[..., :3] 
+    alpha = src_pixels_a[..., 3]  
+    light_color = np.array(light_color, dtype=np.float32)
     diffuse = []
     op_pixels = []  # 类型为RGBA
     for i in range(N.shape[0]):
@@ -52,14 +54,18 @@ def apply_normal_map_lighting(
         for j in range(N.shape[1]):
             v = N[i, j]
             L = light_pos - (player_pos[0] + j * scale, player_pos[1] + i * scale, 0)
+
             # 法线图是 OpenGL 格式（+G 朝上）
             L[1] *= -1
+
             L /= np.linalg.norm(L, axis=-1, keepdims=True)
             ndotl = max((v[0] * L[0] + v[1] * L[1] + v[2] * L[2]), 0.0)
             ambient = 0.35
-            diff = ambient + ndotl * (max_diffuse - ambient)       # 暗面更暗，亮面到 max_diffuse
-            diff *= brightness
-            
+            diff = ambient + ndotl * (
+                max_diffuse - ambient
+            )  # 暗面更暗，亮面到 max_diffuse
+            diff *= brightness * light_color
+
             if alpha[i][j] == 0:
                 pixels.append([0, 0, 0, 0])
                 continue
@@ -78,7 +84,7 @@ def apply_normal_map_lighting(
             op_pixels[:, :, 2],
             op_pixels[:, :, 1],
             op_pixels[:, :, 0],
-            op_pixels[:, : ,3],
+            op_pixels[:, :, 3],
         ]
     )
     return bgra
