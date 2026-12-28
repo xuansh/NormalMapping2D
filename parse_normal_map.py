@@ -33,7 +33,7 @@ def init_normal_map_lighting(src_path, src_nm_path):
 
 
 def apply_normal_map_lighting(
-    src_pixels_a, N, light_pos, player_pos, scale, min_diffuse=0.3, max_diffuse=1.0
+    src_pixels_a, N, light_pos, player_pos, scale, min_diffuse=0.5, max_diffuse=1.0
 ):
 
     src_pixels = src_pixels_a[  ..., :3]  # 1
@@ -55,7 +55,8 @@ def apply_normal_map_lighting(
             # 法线图是 OpenGL 格式（+G 朝上）
             L[1] *= -1
             L /= np.linalg.norm(L, axis=-1, keepdims=True)
-            diff = max(min_diffuse, min((v[0] * L[0] + v[1] * L[1] + v[2] * L[2]), max_diffuse))
+            dot = (v[0] * L[0] + v[1] * L[1] + v[2] * L[2]) * 0.5 + 0.5
+            diff = max(min(dot, max_diffuse), min_diffuse)
             if alpha[i][j] == 0:
                 pixels.append([0, 0, 0, 0])
                 continue
