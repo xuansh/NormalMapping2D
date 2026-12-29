@@ -61,8 +61,6 @@ class Player:
             N_arr[index],
             LIGHT_POSITION,
             (self.x, self.y),
-            SCALE,
-            brightness=1.6,
         )
         return bgra
 
