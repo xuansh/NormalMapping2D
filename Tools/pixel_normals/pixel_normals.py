@@ -251,7 +251,6 @@ def process(path, s):
     meta = dict(width=normal.shape[1], height=normal.shape[0], animation=anim)
     return normal, rgba, meta
 
-
 def main(argv=None):
     p = argparse.ArgumentParser(description="Generate normal maps from PNG sprites, sprite sheets, and GIF/APNG animations.")
     p.add_argument("inputs", nargs="+", type=Path)
@@ -265,10 +264,12 @@ def main(argv=None):
     p.add_argument("--invert-x", action="store_true")
     p.add_argument("--invert-y", action="store_true")
     a = p.parse_args(argv)
+
     if a.output and len(a.inputs) != 1:
         p.error("--output requires exactly one input; use --output-dir for a batch")
     if a.output and a.output_dir:
         p.error("--output conflicts with --output-dir")
+
     fs = None
     if a.frame_size:
         try:
@@ -276,11 +277,56 @@ def main(argv=None):
             assert len(fs) == 2 and min(fs) > 0
         except (ValueError, AssertionError):
             p.error("--frame-size expects positive WIDTHxHEIGHT, for example 32x32")
+
     try:
-        s = settings(frame_size=fs, directx=a.normal_format == "directx", invert_x=a.invert_x,
-                     invert_y=a.invert_y, **{k: getattr(a, k) for k in DEFAULTS})
+        s = settings(frame_size=fs, directx=a.normal_format == "directx",
+                     invert_x=a.invert_x, invert_y=a.invert_y,
+                     **{k: getattr(a, k) for k in DEFAULTS})
     except ValueError as e:
         p.error(str(e))
+
+    # ===== 文件夹模式：第一个位置参数是目录 =====
+    if a.inputs[0].is_dir():
+        src_dir = a.inputs[0]
+        if len(a.inputs) >= 2:
+            if a.output_dir:
+                p.error("use either a positional output folder or --output-dir, not both")
+            dst_dir = a.inputs[1]
+        else:
+            dst_dir = a.output_dir or src_dir
+
+        if a.output:
+            p.error("--output is for single files; use a positional output folder or --output-dir for folders")
+
+        exts = {".png", ".gif"}
+        total_ok = total_skip = 0
+        for inp in sorted(src_dir.iterdir()):
+            if not inp.is_file() or inp.suffix.lower() not in exts:
+                continue
+            if inp.stem.endswith("_n") or inp.name.endswith(".color.png"):
+                continue
+            out = dst_dir / f"{inp.stem}_n.png"
+            if out.exists() and not a.force:
+                print(f"skip (exists): {out}", file=sys.stderr)
+                total_skip += 1
+                continue
+            try:
+                normal, color, meta = process(inp, s)
+            except (ValueError, OSError) as e:
+                print(f"error: {inp}: {e}", file=sys.stderr)
+                total_skip += 1
+                continue
+            out.parent.mkdir(parents=True, exist_ok=True)
+            Image.fromarray(normal, "RGBA").save(out)
+            if meta["animation"]:
+                Image.fromarray(color, "RGBA").save(out.with_suffix(".color.png"))
+                out.with_suffix(".frames.json").write_text(json.dumps(meta, indent=2))
+            print(f"{inp} -> {out}", file=sys.stderr)
+            total_ok += 1
+        print(f"done: {total_ok} generated, {total_skip} skipped", file=sys.stderr)
+        return
+
+    # ===== 单文件模式：原来的逻辑 =====
     sources = {i.resolve() for i in a.inputs}
     jobs, taken = [], set()
     for inp in a.inputs:
