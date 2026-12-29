@@ -7,7 +7,7 @@ from enum import Enum
 import numpy as np
 from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 
-from Debugs.debug import draw_fps_overlay, draw_light_marker, draw_line_to_light
+from Debugs.debug import draw_info_overlay, draw_light_marker, draw_line_to_light
 
 DURING_FRAME = 55
 SCALE = 2
@@ -214,7 +214,7 @@ class Screen:
                 renderer.clear((255, 255, 255))
                 self.draw_bg()
 
-                draw_fps_overlay(renderer, self.dt)
+                draw_info_overlay(renderer, self.dt, (self.player.x, self.player.y), (LIGHT_POSITION[0], LIGHT_POSITION[1]))
 
                 sx, sy = self.camera.world_to_camera(self.player.x, self.player.y)
                 off_sx, off_sy = sx + CAMERA_OFFSET[0], sy + CAMERA_OFFSET[1]
