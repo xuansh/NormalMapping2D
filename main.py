@@ -5,7 +5,7 @@ import sdl2.ext
 from PIL import Image
 from enum import Enum
 import numpy as np
-from parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
+from Components.parse_normal_map import init_normal_map_lighting, apply_normal_map_lighting
 
 from Debugs.debug import draw_fps_overlay, draw_light_marker, draw_line_to_light
 
