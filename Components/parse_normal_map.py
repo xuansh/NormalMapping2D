@@ -41,50 +41,46 @@ def apply_normal_map_lighting(
     min_diffuse=0.6,
     max_diffuse=1.5,
     brightness=1.5,
+    ambient=0.15,
     light_color=(1, 0.88, 0.62),
 ):
 
     src_pixels = src_pixels_a[..., :3] 
     alpha = src_pixels_a[..., 3]  
     light_color = np.array(light_color, dtype=np.float32)
-    diffuse = []
-    op_pixels = []  # 类型为RGBA
-    for i in range(N.shape[0]):
-        pixels = []
-        for j in range(N.shape[1]):
-            v = N[i, j]
-            L = light_pos - (player_pos[0] + j * scale, player_pos[1] + i * scale, 0)
+    N = np.array(N, dtype=np.float32)
+    H, W = N.shape[:2]
+    
+    xs = player_pos[0] + np.arange(W, dtype=np.float32) * scale
+    ys = player_pos[1] + np.arange(H, dtype=np.float32) * scale
+    X, Y = np.meshgrid(xs, ys)
+    Z = np.zeros((H, W), dtype=np.float32)
+    
+    L = np.stack([
+        light_pos[0] - X,
+        light_pos[1] - Y,
+        light_pos[2] - Z
+    ], axis=-1)
+    L[..., 1] *= -1
 
-            # 法线图是 OpenGL 格式（+G 朝上）
-            L[1] *= -1
-
-            L /= np.linalg.norm(L, axis=-1, keepdims=True)
-            ndotl = max((v[0] * L[0] + v[1] * L[1] + v[2] * L[2]), 0.0)
-            ambient = 0.35
-            diff = ambient + ndotl * (
-                max_diffuse - ambient
-            )  # 暗面更暗，亮面到 max_diffuse
-            diff *= brightness * light_color
-
-            if alpha[i][j] == 0:
-                pixels.append([0, 0, 0, 0])
-                continue
-            else:
-                tmp_pixels = src_pixels[i][j] * diff
-                pixels.append(
-                    [tmp_pixels[0], tmp_pixels[1], tmp_pixels[2], alpha[i][j]]
-                )
-        op_pixels.append(pixels)
-
-    op_pixels = np.clip(op_pixels, 0, 255).astype(np.uint8)
-
-    # 需要返回 BGRA 格式
-    bgra = np.dstack(
-        [
-            op_pixels[:, :, 2],
-            op_pixels[:, :, 1],
-            op_pixels[:, :, 0],
-            op_pixels[:, :, 3],
-        ]
-    )
+    norm = np.linalg.norm(L, axis=-1, keepdims=True)
+    norm = np.where(norm==0.0, 1.0, norm)
+    L /= norm
+    
+    ndotl = np.sum(N * L, axis=-1)
+    ndotl = np.clip(ndotl, 0.0, None)
+    
+    diff = ambient + ndotl * (
+        max_diffuse - ambient
+    )  # 暗面更暗，亮面到 max_diffuse
+    diff *= brightness
+    
+    lit = src_pixels * diff[..., None] * light_color
+    mask = (alpha != 0)[..., None]
+    lit = np.where(mask, lit, 0.0)
+    
+    op = np.concatenate([lit, alpha[..., None]], axis=-1)
+    op = np.clip(op, 0, 255).astype(np.int8)
+    bgra = op[..., [2, 1, 0, 3]]
+    
     return bgra

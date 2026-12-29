@@ -43,7 +43,7 @@ class Player:
             "Assets/_Idle", "Assets/_Idle_normal/"
         )
         self.all_frames["Run"] = init_normal_map_lighting(
-            "Assets/_Run", "Assets/_Run_normal/"
+            "Assets/_Run_Right", "Assets/_Run_Right_normal/"
         )
 
         self.now_frame = self.get_frame("Idle", 0)
@@ -61,6 +61,7 @@ class Player:
             N_arr[index],
             LIGHT_POSITION,
             (self.x, self.y),
+            scale=SCALE
         )
         return bgra
 
@@ -180,7 +181,6 @@ class Screen:
                 self.player.now_frame = self.player.get_frame(
                     anim_name,
                     self.player.frame_index,
-                    flip=self.fsm.direction == Direction.Left,
                 )
                 last_ticks = now_ticks
             bgra = self.player.now_frame
@@ -303,8 +303,8 @@ def split_image(image_path: str, output_path: str = "Output/"):
 
 
 def split_all():
-    split_image("./Assets/_Run.png", output_path="Assets/_Run/")
-    split_image("./Assets/_Run_normal.png", output_path="Assets/_Run_normal/")
+    split_image("./Assets/_Run_Right.png", output_path="Assets/_Run_Right/")
+    split_image("./Assets/_Run_Right_normal.png", output_path="Assets/_Run_Right_normal/")
     split_image("./Assets/_Idle.png", output_path="Assets/_Idle/")
     split_image("./Assets/_Idle_normal.png", output_path="Assets/_Idle_normal/")
 
