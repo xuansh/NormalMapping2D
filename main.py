@@ -80,8 +80,8 @@ class Direction(Enum):
 class Camera:
     x: float
     y: float
-    view_w: int
-    view_h: int
+    view_w: float
+    view_h: float
     offset_x: float
     offset_y: float
 
@@ -188,8 +188,6 @@ class Screen:
             bgra = self.player.now_frame
             H, W, _ = bgra.shape
 
-            # 让相机跟随Player
-            self.camera.follow(self.player.x, self.player.y)
 
             try:
                 surface = sdl2.SDL_CreateRGBSurfaceWithFormat(
@@ -210,7 +208,11 @@ class Screen:
                     self.fsm._on_move_left(self.dt)
                 else:
                     self.fsm._on_stop_move(self.dt)
-
+                
+                
+                # 让相机跟随Player
+                self.camera.follow(self.player.x, self.player.y)
+                
                 renderer.clear((255, 255, 255))
                 self.draw_bg()
 
@@ -260,8 +262,8 @@ class Screen:
 
         tile_w = self.bg_sprite.size[0] * 2
         tile_h = self.bg_sprite.size[1] * 2
-        base_x = -self.camera.x - WINDOW_SIZE[0] / 2
-        base_y = -self.camera.y - WINDOW_SIZE[1] / 2
+        base_x = int(round(-self.camera.x - WINDOW_SIZE[0] / 2))
+        base_y = int(round(-self.camera.y - WINDOW_SIZE[1] / 2))
 
         for i in range(3):  # 或根据窗口宽度动态计算需要几块
             renderer.copy(
